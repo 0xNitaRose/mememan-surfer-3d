@@ -37,6 +37,8 @@ export class Player {
     this.rollT = 0;
     this.runPhase = 0;
     this.lean = 0;
+    this.jumpBufT = 0;
+    this.landT = 0;
 
     this.boardCount = CFG.hoverboard.start;
     this.boardT = 0;
@@ -65,6 +67,7 @@ export class Player {
       this.rollT = 0;
       return 'jump';
     }
+    this.jumpBufT = 0.15; // input buffer: jump fires the frame we land
     return null;
   }
 
@@ -105,7 +108,7 @@ export class Player {
     } else {
       // lateral
       const tx = CFG.laneX[this.lane];
-      this.x += (tx - this.x) * Math.min(1, dt * CFG.laneSnap);
+      this.x += (tx - this.x) * (1 - Math.exp(-dt * CFG.laneSnap));
       // vertical
       if (!this.onGround) {
         this.vy += CFG.gravity * dt;
@@ -114,14 +117,20 @@ export class Player {
           this.y = GROUND_Y;
           this.vy = 0;
           this.onGround = true;
+          this.landT = 0.12;
+          if (this.jumpBufT > 0) { this.jumpBufT = 0; this.jump(); }
         }
       }
     }
 
     if (this.rollT > 0) this.rollT -= dt;
+    if (this.jumpBufT > 0) this.jumpBufT -= dt;
+    if (this.landT > 0) this.landT -= dt;
 
-    // ---- procedural animation ----
+    // ---- procedural animation (targets damped for smooth blending) ----
     const j = this.j;
+    if (!this._pose) this._pose = {legL:0,legR:0,armL:0,armR:0,armLz:0.12,armRz:-0.12,torso:0.14,torsoY:0.8,head:-0.1};
+    const P = this._pose;
     const flying = this.jetpackT > 0;
     const boarding = this.boardT > 0;
 
@@ -129,52 +138,60 @@ export class Player {
       this.runPhase += dt * (4.5 + speed * 0.55);
       const s = Math.sin(this.runPhase);
       const c = Math.cos(this.runPhase);
-      j.legL.rotation.x = s * 0.95;
-      j.legR.rotation.x = -s * 0.95;
-      j.armL.rotation.x = -s * 0.85;
-      j.armR.rotation.x = s * 0.85;
-      j.armL.rotation.z = 0.12;
-      j.armR.rotation.z = -0.12;
-      j.torso.rotation.x = 0.14;
-      j.torso.position.y = 0.80 + Math.abs(c) * 0.05;
-      j.head.rotation.x = -0.1;
+      P.legL = s * 0.95;
+      P.legR = -s * 0.95;
+      P.armL = -s * 0.85;
+      P.armR = s * 0.85;
+      P.armLz = 0.12;
+      P.armRz = -0.12;
+      P.torso = 0.14;
+      P.torsoY = 0.80 + Math.abs(c) * 0.05 - (this.landT > 0 ? 0.09 : 0);
+      P.head = -0.1;
     } else if (this.rolling) {
       const k = 1 - this.rollT / CFG.rollTime;
-      j.torso.rotation.x = -k * Math.PI * 2 * 0.9 - 0.2;
-      j.legL.rotation.x = 0.9;
-      j.legR.rotation.x = 0.7;
-      j.armL.rotation.x = 0.8;
-      j.armR.rotation.x = 0.8;
-      j.torso.position.y = 0.62;
+      P.torso = -k * Math.PI * 2 * 0.9 - 0.2;
+      P.legL = 0.9;
+      P.legR = 0.7;
+      P.armL = 0.8;
+      P.armR = 0.8;
+      P.torsoY = 0.62;
     } else if (flying) {
-      j.legL.rotation.x = 0.25;
-      j.legR.rotation.x = -0.15;
-      j.armL.rotation.x = -2.6;
-      j.armR.rotation.x = -2.6;
-      j.torso.rotation.x = 0.05;
-      j.torso.position.y = 0.80;
+      P.legL = 0.25;
+      P.legR = -0.15;
+      P.armL = -2.6;
+      P.armR = -2.6;
+      P.torso = 0.05;
+      P.torsoY = 0.80;
     } else if (boarding) {
-      j.legL.rotation.x = 0.18;
-      j.legR.rotation.x = -0.12;
-      j.armL.rotation.x = -0.3;
-      j.armR.rotation.x = 0.3;
-      j.armL.rotation.z = 0.5;
-      j.armR.rotation.z = -0.5;
-      j.torso.rotation.x = 0.1;
-      j.torso.position.y = 0.74 + Math.sin(t * 6) * 0.02;
+      P.legL = 0.18;
+      P.legR = -0.12;
+      P.armL = -0.3;
+      P.armR = 0.3;
+      P.armLz = 0.5;
+      P.armRz = -0.5;
+      P.torso = 0.1;
+      P.torsoY = 0.74 + Math.sin(t * 6) * 0.02;
     } else {
       // airborne
-      j.legL.rotation.x = -0.55;
-      j.legR.rotation.x = 0.35;
-      j.armL.rotation.x = -0.6;
-      j.armR.rotation.x = -0.6;
-      j.torso.rotation.x = 0.2;
-      j.torso.position.y = 0.80;
+      P.legL = -0.55;
+      P.legR = 0.35;
+      P.armL = -0.6;
+      P.armR = -0.6;
+      P.torso = 0.2;
+      P.torsoY = 0.80;
     }
+
+    const blend = 1 - Math.exp(-dt * (this.rolling ? 40 : 22));
+    const damp = (obj, prop, target) => { obj[prop] += (target - obj[prop]) * blend; };
+    damp(j.legL.rotation,'x',P.legL); damp(j.legR.rotation,'x',P.legR);
+    damp(j.armL.rotation,'x',P.armL); damp(j.armR.rotation,'x',P.armR);
+    damp(j.armL.rotation,'z',P.armLz); damp(j.armR.rotation,'z',P.armRz);
+    damp(j.torso.rotation,'x',P.torso); damp(j.torso.position,'y',P.torsoY);
+    damp(j.head.rotation,'x',P.head);
 
     // lean into lane changes
     const tx = CFG.laneX[this.lane];
-    this.lean += ((tx - this.x) * 0.22 - this.lean) * Math.min(1, dt * 10);
+    this.lean += ((tx - this.x) * 0.22 - this.lean) * (1 - Math.exp(-dt * 12));
     this.root.rotation.z = -this.lean;
     this.root.rotation.y = this.lean * 0.6;
 
