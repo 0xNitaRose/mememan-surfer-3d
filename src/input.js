@@ -7,6 +7,7 @@ export class Input {
     this.touchY = 0;
     this.touchT = 0;
     this.lastTap = 0;
+    this.swiped = false;
   }
 
   init(handlers) {
@@ -51,7 +52,20 @@ function onTouchStart(e) {
   e.preventDefault();
 }
 
-function onTouchMove(e) { e.preventDefault(); }
+function onTouchMove(e) {
+  e.preventDefault();
+  const inst = Input.inst;
+  if (!inst || !inst.h) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - inst.touchX;
+  const dy = t.clientY - inst.touchY;
+  const adx = Math.abs(dx), ady = Math.abs(dy);
+  if (Math.max(adx, ady) < 16) return; // low threshold: respond mid-swipe
+  if (adx > ady) { if (dx > 0) inst.h.right(); else inst.h.left(); }
+  else { if (dy < 0) inst.h.jump(); else inst.h.roll(); }
+  // re-arm from current point so chained swipes fire without lifting finger
+  inst.touchX = t.clientX; inst.touchY = t.clientY; inst.swiped = true;
+}
 
 function onTouchEnd(e) {
   if (e.target && e.target.closest && e.target.closest('.hud')) return;
@@ -61,7 +75,8 @@ function onTouchEnd(e) {
   const dx = t.clientX - inst.touchX;
   const dy = t.clientY - inst.touchY;
   const adx = Math.abs(dx), ady = Math.abs(dy);
-  if (Math.max(adx, ady) < 24) return; // tap, not swipe
+  if (inst.swiped) { inst.swiped = false; return; }
+  if (Math.max(adx, ady) < 16) return; // tap, not swipe
   if (adx > ady) {
     if (dx > 0) h.right(); else h.left();
   } else {
