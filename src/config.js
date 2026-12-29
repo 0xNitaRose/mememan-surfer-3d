@@ -19,7 +19,7 @@ export const CFG = {
   jumpVel: 11,
   jumpVelSneakers: 16,
   rollTime: 0.6,
-  laneSnap: 10,          // lane lerp rate
+  laneSnap: 15,          // lane lerp rate
   playerHeight: 1.5,
   playerHalfW: 0.35,
 
