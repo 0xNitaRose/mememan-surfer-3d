@@ -46,7 +46,7 @@ export class Models {
     const t = this.templates[name];
     const c = t.clone(true);
     c.visible = true;
-    if (this.shadows) {
+    if (this.shadows && ['character','guard','dog','train','barrier','lowbar'].includes(name)) {
       c.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     }
     return c;
