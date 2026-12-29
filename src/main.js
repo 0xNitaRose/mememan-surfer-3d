@@ -26,10 +26,11 @@ let prevState = 'menu';
 let runTime = 0, dist = 0, score = 0, coins = 0, keys = 0;
 let best = Number(localStorage.getItem('mememan_surfer3d_best') || 0);
 let invulnT = 0, catchT = 0, boardAccum = 0;
-let guard = null, dog = null;
+let guard = null, dog = null, guardJ = null;
 let fov = CFG.fovBase;
 let debugOn = false, dbgAccum = 0, fps = 60, fpsMs = 16;
 let hudAccum = 0;
+let dynAccum = 0, dynLevel = 0;
 let last = 0;
 let auto = false;
 const bot = new Bot();
@@ -51,20 +52,22 @@ const botG = {
 };
 
 const _look = new THREE.Vector3();
+const _lookCur = new THREE.Vector3(0, 1.25, 1.5);
+const _camTarget = new THREE.Vector3();
 
 // ---------------------------------------------------------------------------
 
 async function boot() {
   const canvas = document.getElementById('game');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch(), powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch(), powerPreference: 'high-performance', stencil: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch() ? 1.5 : 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = !isTouch();
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(CFG.fovBase, innerWidth / innerHeight, 0.1, 320);
+  camera = new THREE.PerspectiveCamera(CFG.fovBase, innerWidth / innerHeight, 0.1, 210);
   camera.position.set(0, 2, -7);
 
   await models.load((p) => ui.setLoading(p));
@@ -85,6 +88,8 @@ async function boot() {
   guard = models.instantiate('guard');
   guard.visible = false;
   scene.add(guard);
+  guardJ = { legL: models.joint(guard,'leg_l'), legR: models.joint(guard,'leg_r'),
+             armL: models.joint(guard,'arm_l'), armR: models.joint(guard,'arm_r') };
   dog = models.instantiate('dog');
   dog.visible = false;
   scene.add(dog);
@@ -377,12 +382,11 @@ function updateCatch(dt) {
 
 function animateChaser(g, ph) {
   const s = Math.sin(ph);
-  const jl = models.joint(g, 'leg_l'), jr = models.joint(g, 'leg_r');
-  const al = models.joint(g, 'arm_l'), ar = models.joint(g, 'arm_r');
-  if (jl) jl.rotation.x = s * 0.8;
-  if (jr) jr.rotation.x = -s * 0.8;
-  if (al) al.rotation.x = -s * 0.7;
-  if (ar) ar.rotation.x = s * 0.7;
+  if (!guardJ) return;
+  if (guardJ.legL) guardJ.legL.rotation.x = s * 0.8;
+  if (guardJ.legR) guardJ.legR.rotation.x = -s * 0.8;
+  if (guardJ.armL) guardJ.armL.rotation.x = -s * 0.7;
+  if (guardJ.armR) guardJ.armR.rotation.x = s * 0.7;
 }
 
 // ---------------------------------------------------------------------------
@@ -390,25 +394,24 @@ function animateChaser(g, ph) {
 // ---------------------------------------------------------------------------
 
 function updateCamera(dt) {
-  const k = 1 - Math.exp(-dt * 5);
+  const k = 1 - Math.exp(-dt * 6);
   if (state === 'menu') {
-    camera.position.lerp(_look.set(0, 2.1, -6.8), k);
+    camera.position.lerp(_camTarget.set(0, 2.1, -6.8), k);
     _look.set(0, 1.25, 1.5);
-    camera.lookAt(_look);
     fov += (50 - fov) * k;
   } else if (state === 'run') {
-    camera.position.lerp(_look.set(player.x * 0.55, CFG.camY, CFG.camZ), k);
+    camera.position.lerp(_camTarget.set(player.x * 0.55, CFG.camY + player.y * 0.18, CFG.camZ), 1 - Math.exp(-dt * 8));
     _look.set(player.x * 0.75, CFG.camLookY, CFG.camLookZ);
-    camera.lookAt(_look);
     const targetFov = CFG.fovBase + (CFG.fovMax - CFG.fovBase) *
       Math.min(1, (CFG.speedMax - CFG.speedStart > 0 ? runTime / CFG.rampTime : 1));
     fov += (targetFov - fov) * k;
   } else { // catch / over / pause
-    camera.position.lerp(_look.set(5.4, 2.5, 3.8), k);
+    camera.position.lerp(_camTarget.set(5.4, 2.5, 3.8), k);
     _look.set(player.x * 0.5, 1.1, 0);
-    camera.lookAt(_look);
     fov += (55 - fov) * k;
   }
+  _lookCur.lerp(_look, 1 - Math.exp(-dt * 10));
+  camera.lookAt(_lookCur);
   if (Math.abs(camera.fov - fov) > 0.01) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -428,7 +431,9 @@ function loop(t) {
   fps = 1000 / Math.max(1, fpsMs);
 
   if (state === 'run') {
-    simulate(dt);
+    const steps = Math.min(4, Math.max(1, Math.ceil(dt / (1 / 60))));
+    const sdt = dt / steps;
+    for (let i = 0; i < steps && state === 'run'; i++) simulate(sdt);
     if (auto) {
       botG.speed = lastSpeed;
       bot.update(dt, botG);
@@ -473,6 +478,16 @@ function loop(t) {
     }
   }
 
+  // dynamic resolution: drop pixel ratio if frame time stays high (Android)
+  dynAccum += rawDt;
+  if (dynAccum > 2 && isTouch()) {
+    dynAccum = 0;
+    if (fpsMs > 21 && dynLevel < 2) {
+      dynLevel++;
+      renderer.setPixelRatio(dynLevel === 1 ? 1.25 : 1);
+      renderer.setSize(innerWidth, innerHeight);
+    }
+  }
   renderer.render(scene, camera);
 }
 
