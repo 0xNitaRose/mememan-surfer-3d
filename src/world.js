@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG } from './config.js';
+import { CFG } from './config.js?v=3';
 
 // ---------------------------------------------------------------------------
 // Merged segment geometry: ballast + sleepers + rails + side strips in a
