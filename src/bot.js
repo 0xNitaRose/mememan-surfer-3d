@@ -3,7 +3,7 @@
 // no cheating. It plans lanes from time-to-arrival of threats and times
 // jumps/rolls from physics windows, so it survives long runs and, when
 // everything is safe, occasionally detours to grab coins.
-import { CFG } from './config.js';
+import { CFG } from './config.js?v=3';
 
 export class Bot {
   constructor() {
