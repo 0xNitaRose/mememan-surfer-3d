@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CFG } from './config.js?v=3';
+import { CFG } from './config.js?v=4';
 
 // GLB templates loaded once at boot. Runtime clones share geometry+material
 // references, so spawning entities never allocates GPU resources.
