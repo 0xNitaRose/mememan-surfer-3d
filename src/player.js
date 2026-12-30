@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG } from './config.js';
+import { CFG } from './config.js?v=3';
 
 const GROUND_Y = 0.16;
 
@@ -18,6 +18,7 @@ export class Player {
       legR: models.joint(this.root, 'leg_r'),
     };
     scene.add(this.root);
+    this._mememanLook(models);
 
     this.board = models.instantiate('hoverboard');
     this.board.position.y = 0.06;
@@ -26,6 +27,66 @@ export class Player {
 
     // blob shadow fallback (used when shadows off)
     this.reset();
+  }
+
+  // Meme Man look: bald pale head (cap/hood hidden), coin.png face on the
+  // skull front (-z), chest emblem, sky-blue cape with emblem on the back.
+  _mememanLook(models) {
+    for (const n of ['cap', 'capBrim', 'capPatch', 'hood', 'eye_l', 'eye_r', 'nose']) {
+      const o = models.joint(this.root, n);
+      if (o) o.visible = false;
+    }
+    const tex = new THREE.TextureLoader().load('assets/coin.png?v=3');
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const face = new THREE.Mesh(
+      new THREE.CircleGeometry(0.152, 32),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    face.position.set(0, 0.135, -0.156);
+    face.rotation.y = Math.PI;
+    face.scale.set(1, 1.12, 1);
+    this.j.head.add(face);
+    const badge = new THREE.Mesh(
+      new THREE.CircleGeometry(0.085, 24),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    badge.position.set(0, 0.30, -0.158);
+    badge.rotation.y = Math.PI;
+    this.j.torso.add(badge);
+    // cape: canvas texture, sky gradient + diamond emblem
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const g = cv.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#7fd4ff'); grad.addColorStop(1, '#1b6fd1');
+    g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = '#eaf7ff'; g.lineWidth = 10;
+    g.beginPath(); g.moveTo(128, 52); g.lineTo(196, 116); g.lineTo(128, 196); g.lineTo(60, 116); g.closePath(); g.stroke();
+    g.fillStyle = '#39e75f';
+    g.beginPath(); g.ellipse(128, 102, 34, 16, 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(128, 140, 34, 16, 0, 0, 7); g.fill();
+    const capeTex = new THREE.CanvasTexture(cv);
+    capeTex.colorSpace = THREE.SRGBColorSpace;
+    const geo = new THREE.PlaneGeometry(0.54, 0.88, 8, 10);
+    this.cape = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+      map: capeTex, side: THREE.DoubleSide }));
+    this.cape.position.set(0, 0.06, 0.19);
+    this.cape.rotation.x = 0.16;
+    this.cape.castShadow = true;
+    this._capeBase = geo.attributes.position.array.slice();
+    this.j.torso.add(this.cape);
+  }
+
+  _animateCape(t, speed) {
+    if (!this.cape) return;
+    const pos = this.cape.geometry.attributes.position;
+    const base = this._capeBase;
+    const amp = 0.02 + Math.min(0.05, speed * 0.002);
+    for (let i = 0; i < pos.count; i++) {
+      const x = base[i * 3], y = base[i * 3 + 1];
+      const hang = 0.44 - y; // 0 at shoulders, ~0.88 at hem
+      pos.array[i * 3 + 2] = Math.sin(t * 9 - hang * 7 + x * 3) * amp * hang
+        + hang * hang * 0.35; // billow backwards (+z)
+    }
+    pos.needsUpdate = true;
   }
 
   reset() {
@@ -195,6 +256,7 @@ export class Player {
     this.root.rotation.z = -this.lean;
     this.root.rotation.y = this.lean * 0.6;
 
+    this._animateCape(t, speed);
     this.root.position.x = this.x;
     this.root.position.y = this.y;
   }
