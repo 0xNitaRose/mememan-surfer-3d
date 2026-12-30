@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { CFG } from './config.js';
-import { Pool } from './pool.js';
+import { CFG } from './config.js?v=3';
+import { Pool } from './pool.js?v=3';
 
 // Fixed-size sprite particle pool for coin sparkles / dust. Texture and
 // materials created once at boot; zero allocations afterwards.
