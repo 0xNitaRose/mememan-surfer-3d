@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CFG } from './config.js?v=3';
+import { CFG } from './config.js?v=4';
 
 const GROUND_Y = 0.16;
 
@@ -36,7 +36,7 @@ export class Player {
       const o = models.joint(this.root, n);
       if (o) o.visible = false;
     }
-    const tex = new THREE.TextureLoader().load('assets/coin.png?v=3');
+    const tex = new THREE.TextureLoader().load('assets/coin.png?v=4');
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     const face = new THREE.Mesh(
@@ -98,6 +98,8 @@ export class Player {
     this.rollT = 0;
     this.runPhase = 0;
     this.lean = 0;
+    this.laneFromX = 0;
+    this.laneT = 1; // 0..1 progress of 0.12s lane tween
     this.jumpBufT = 0;
     this.landT = 0;
 
@@ -117,8 +119,8 @@ export class Player {
   get rolling() { return this.rollT > 0; }
   get height() { return this.rolling ? 0.7 : CFG.playerHeight; }
 
-  moveLeft() { if (this.lane > 0) this.lane--; }
-  moveRight() { if (this.lane < 2) this.lane++; }
+  moveLeft() { if (this.lane > 0) { this.lane--; this.laneFromX = this.x; this.laneT = 0; } }
+  moveRight() { if (this.lane < 2) { this.lane++; this.laneFromX = this.x; this.laneT = 0; } }
 
   jump() {
     if (this.jetpackT > 0) return;
@@ -167,9 +169,13 @@ export class Player {
       this.onGround = false;
       if (this.jetpackT <= 0) { this.vy = 0; }
     } else {
-      // lateral
+      // lateral: fast smooth 0.12s ease-out tween (v7 feel), no sway
       const tx = CFG.laneX[this.lane];
-      this.x += (tx - this.x) * (1 - Math.exp(-dt * CFG.laneSnap));
+      if (this.laneT < 1) {
+        this.laneT = Math.min(1, this.laneT + dt / 0.12);
+        const e = 1 - Math.pow(1 - this.laneT, 3);
+        this.x = this.laneFromX + (tx - this.laneFromX) * e;
+      } else this.x = tx;
       // vertical
       if (!this.onGround) {
         this.vy += CFG.gravity * dt;
@@ -196,7 +202,7 @@ export class Player {
     const boarding = this.boardT > 0;
 
     if (this.onGround && !this.rolling && !flying && !boarding) {
-      this.runPhase += dt * (4.5 + speed * 0.55);
+      this.runPhase += dt * (5.0 + speed * 0.5); // stride synced to speed
       const s = Math.sin(this.runPhase);
       const c = Math.cos(this.runPhase);
       P.legL = s * 0.95;
@@ -205,17 +211,18 @@ export class Player {
       P.armR = s * 0.85;
       P.armLz = 0.12;
       P.armRz = -0.12;
-      P.torso = 0.14;
+      P.torso = 0.08; // upright facing forward, no sway
       P.torsoY = 0.80 + Math.abs(c) * 0.05 - (this.landT > 0 ? 0.09 : 0);
       P.head = -0.1;
     } else if (this.rolling) {
-      const k = 1 - this.rollT / CFG.rollTime;
-      P.torso = -k * Math.PI * 2 * 0.9 - 0.2;
-      P.legL = 0.9;
-      P.legR = 0.7;
-      P.armL = 0.8;
-      P.armR = 0.8;
-      P.torsoY = 0.62;
+      // quick tuck, no spin (v7)
+      P.torso = 0.95;
+      P.legL = 1.15;
+      P.legR = 0.95;
+      P.armL = 0.9;
+      P.armR = 0.9;
+      P.head = 0.35;
+      P.torsoY = 0.58;
     } else if (flying) {
       P.legL = 0.25;
       P.legR = -0.15;
@@ -233,12 +240,13 @@ export class Player {
       P.torso = 0.1;
       P.torsoY = 0.74 + Math.sin(t * 6) * 0.02;
     } else {
-      // airborne
-      P.legL = -0.55;
-      P.legR = 0.35;
-      P.armL = -0.6;
-      P.armR = -0.6;
-      P.torso = 0.2;
+      // airborne: pose follows parabola (rise tuck -> apex -> fall)
+      const vyN = Math.max(-1, Math.min(1, this.vy / CFG.jumpVel));
+      P.legL = -0.35 - vyN * 0.35;
+      P.legR = 0.45 - vyN * 0.2;
+      P.armL = -0.9 + vyN * 0.4;
+      P.armR = -0.9 + vyN * 0.4;
+      P.torso = 0.12 - vyN * 0.06;
       P.torsoY = 0.80;
     }
 
@@ -250,11 +258,12 @@ export class Player {
     damp(j.torso.rotation,'x',P.torso); damp(j.torso.position,'y',P.torsoY);
     damp(j.head.rotation,'x',P.head);
 
-    // lean into lane changes
+    // tiny lean only during lane change (max ~0.08 rad), quickly settles upright
     const tx = CFG.laneX[this.lane];
-    this.lean += ((tx - this.x) * 0.22 - this.lean) * (1 - Math.exp(-dt * 12));
+    const leanTarget = Math.max(-0.08, Math.min(0.08, (tx - this.x) * 0.06));
+    this.lean += (leanTarget - this.lean) * (1 - Math.exp(-dt * 18));
     this.root.rotation.z = -this.lean;
-    this.root.rotation.y = this.lean * 0.6;
+    this.root.rotation.y = 0; // always facing forward, no left-right sway
 
     this._animateCape(t, speed);
     this.root.position.x = this.x;
