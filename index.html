@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>MEMEMAN SURFER 3D — Hold $MEMEMAN Earn $STONK</title>
+<title>MEMEMAN SURFER 3D v3 — Hold $MEMEMAN Earn $STONK</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background:#06251f;
-    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; touch-action: none;
+    font-family: "Baloo 2","Segoe UI Rounded",system-ui,sans-serif; touch-action: none;
     -webkit-user-select: none; user-select: none; }
   #game { position: fixed; inset: 0; display: block; }
 
@@ -58,6 +58,17 @@
   #debug { position: fixed; left: 8px; top: 60px; z-index: 20; display: none;
     color: #0f0; background: rgba(0,0,0,.65); font: 12px/1.5 monospace;
     padding: 8px 10px; border-radius: 8px; white-space: pre; }
+  .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:92vw}
+  .chip{background:rgba(6,60,45,.85);color:#d9ffe2;border:2px solid #39e75f;border-radius:999px;padding:4px 12px;font-weight:800;font-size:13px}
+  .profile{position:absolute;top:64px;left:12px;background:rgba(20,24,32,.85);color:#fff;border-radius:16px;padding:8px 12px;font-weight:900;display:flex;gap:8px;align-items:center}
+  .profile img{width:34px;height:34px;border-radius:50%}
+  .xpbar{width:86px;height:7px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}
+  .xpbar i{display:block;height:100%;width:70%;background:linear-gradient(90deg,#39e75f,#d9ff7a)}
+  #langBtn{position:absolute;top:64px;right:12px}
+  .bottomnav{display:flex;gap:18px;background:rgba(20,24,32,.85);border-radius:18px;padding:8px 20px;color:#fff;font-weight:800;font-size:13px}
+  .bottomnav span{opacity:.85}.bottomnav .act{color:#7CFC9A;opacity:1}
+  .bigbtn{animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{50%{transform:scale(1.06)}}
 </style>
 <script type="importmap">
   { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/jsm/" } }
@@ -69,7 +80,7 @@
 <div class="hud">
   <div id="topRight">
     <div class="badge" id="scoreRow"><span id="mult">x1</span><span id="score">000000</span></div>
-    <div class="badge small"><img src="assets/coin.png" style="width:22px;height:22px;border-radius:50%"> $STONK <span id="coins">0</span></div>
+    <div class="badge small"><img src="assets/coin.png?v=3" style="width:22px;height:22px;border-radius:50%"> $STONK <span id="coins">0</span></div>
     <div class="badge small">🔑 <span id="keys">0</span></div>
     <div class="badge small">🛹 <span id="boards">2</span></div>
   </div>
@@ -86,15 +97,19 @@
 
 <div class="overlay" id="menu">
   <div class="title">MEMEMAN<br>SURFER</div><div class="badge">Hold $MEMEMAN · Earn $STONK 📈 +46.75%</div>
-  <div class="panel">
+  <div class="profile"><img src="assets/coin.png?v=3" alt=""><div>MEMEMAN<div class="xpbar"><i></i></div><small>LEVEL 7</small></div></div>
+  <button class="btn" id="langBtn">EN</button>
+  <div class="chips"><span class="chip">2014 · A head appears</span><span class="chip">2017 · Finance job</span><span class="chip">2026 · Enter StonkFun</span></div>
+  <div class="panel" id="howto">
     ← → geser / A D — pindah jalur<br>↑ geser / W / spasi — lompat<br>↓ geser / S — berguling<br>B / H / ketuk 2x — hoverboard
   </div>
   <button class="bigbtn" id="runBtn">▶ MAIN!</button>
-  <div class="hint">Menu & gameplay 3D penuh · M — suara · P — jeda · T — auto-play<br><a href="https://x.com/0xNitaRose" style="color:#7CFC9A">Dibuat oleh @0xNitaRose</a> · Basis open-source OpenSurfers (MIT)</div>
+  <div class="bottomnav"><span class="act" id="navHome">🏠 Beranda</span><span id="navMission">🎯 Misi</span><span id="navShop">🛒 Toko</span><span id="navChar">🦸 Karakter</span></div>
+  <div class="hint" id="menuHint">Menu & gameplay 3D penuh · M — suara · P — jeda · T — auto-play<br><a href="https://x.com/0xNitaRose" style="color:#7CFC9A">Dibuat oleh @0xNitaRose</a> · Basis open-source OpenSurfers (MIT)</div>
 </div>
 
 <div class="overlay" id="over">
-  <div class="title" style="font-size:clamp(34px,6vw,64px)">TERTANGKAP!</div>
+  <div class="title" id="overTitle" style="font-size:clamp(34px,6vw,64px)">TERTANGKAP!</div>
   <div class="panel">
     skor <span id="finalScore">0</span><br>terbaik <span id="finalBest">0</span>
   </div>
@@ -103,13 +118,21 @@
 </div>
 
 <div class="overlay" id="pauseOv">
-  <div class="title" style="font-size:clamp(34px,6vw,64px)">JEDA</div>
+  <div class="title" id="pauseTitle" style="font-size:clamp(34px,6vw,64px)">JEDA</div>
   <button class="bigbtn" id="resumeBtn">LANJUT</button>
 </div>
 
 <div id="debug"></div>
 <div id="loading">memuat dunia 3D…</div>
 
-<script type="module" src="./src/main.js"></script>
+<script>
+const L={id:{run:'▶ MAIN!',howto:'← → geser / A D — pindah jalur<br>↑ geser / W / spasi — lompat<br>↓ geser / S — berguling<br>B / H / ketuk 2x — hoverboard',home:'🏠 Beranda',mission:'🎯 Misi',shop:'🛒 Toko',char:'🦸 Karakter',over:'TERTANGKAP!',again:'MAIN LAGI',revive:'🔑 Hidup Lagi',pause:'JEDA',resume:'LANJUT',btn:'EN'},
+en:{run:'▶ PLAY!',howto:'← → swipe / A D — switch lane<br>↑ swipe / W / space — jump<br>↓ swipe / S — roll<br>B / H / double-tap — hoverboard',home:'🏠 Home',mission:'🎯 Missions',shop:'🛒 Shop',char:'🦸 Character',over:'CAUGHT!',again:'PLAY AGAIN',revive:'🔑 Revive',pause:'PAUSED',resume:'RESUME',btn:'ID'}};
+let lang=localStorage.getItem('mememan-lang')||'id';
+function applyLang(){const t=L[lang];runBtn.textContent=t.run;howto.innerHTML=t.howto;navHome.textContent=t.home;navMission.textContent=t.mission;navShop.textContent=t.shop;navChar.textContent=t.char;overTitle.textContent=t.over;restartBtn.textContent=t.again;reviveBtn.textContent=t.revive;pauseTitle.textContent=t.pause;resumeBtn.textContent=t.resume;langBtn.textContent=t.btn;document.documentElement.lang=lang;}
+langBtn.onclick=()=>{lang=lang==='id'?'en':'id';localStorage.setItem('mememan-lang',lang);applyLang();};
+applyLang();
+</script>
+<script type="module" src="./src/main.js?v=3"></script>
 </body>
 </html>
