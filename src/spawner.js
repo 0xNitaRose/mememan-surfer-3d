@@ -1,5 +1,5 @@
-import { CFG } from './config.js?v=3';
-import { Pool } from './pool.js?v=3';
+import { CFG } from './config.js?v=4';
+import { Pool } from './pool.js?v=4';
 
 const TRAIN_LEN = 7.2;
 
