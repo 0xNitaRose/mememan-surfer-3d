@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { CFG } from './config.js';
-import { Models } from './models.js';
-import { World } from './world.js';
-import { Player } from './player.js';
-import { Spawner } from './spawner.js';
-import { Pickups } from './pickups.js';
-import { Particles } from './particles.js';
-import { Input } from './input.js';
-import { AudioSys } from './audio.js';
-import { UI } from './ui.js';
-import { Bot } from './bot.js';
+import { CFG } from './config.js?v=3';
+import { Models } from './models.js?v=3';
+import { World } from './world.js?v=3';
+import { Player } from './player.js?v=3';
+import { Spawner } from './spawner.js?v=3';
+import { Pickups } from './pickups.js?v=3';
+import { Particles } from './particles.js?v=3';
+import { Input } from './input.js?v=3';
+import { AudioSys } from './audio.js?v=3';
+import { UI } from './ui.js?v=3';
+import { Bot } from './bot.js?v=3';
 
 const params = new URLSearchParams(location.search);
 const SOAK = params.has('soak');
