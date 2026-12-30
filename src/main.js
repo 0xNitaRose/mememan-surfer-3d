@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { CFG } from './config.js?v=3';
-import { Models } from './models.js?v=3';
-import { World } from './world.js?v=3';
-import { Player } from './player.js?v=3';
-import { Spawner } from './spawner.js?v=3';
-import { Pickups } from './pickups.js?v=3';
-import { Particles } from './particles.js?v=3';
-import { Input } from './input.js?v=3';
-import { AudioSys } from './audio.js?v=3';
-import { UI } from './ui.js?v=3';
-import { Bot } from './bot.js?v=3';
+import { CFG } from './config.js?v=4';
+import { Models } from './models.js?v=4';
+import { World } from './world.js?v=4';
+import { Player } from './player.js?v=4';
+import { Spawner } from './spawner.js?v=4';
+import { Pickups } from './pickups.js?v=4';
+import { Particles } from './particles.js?v=4';
+import { Input } from './input.js?v=4';
+import { AudioSys } from './audio.js?v=4';
+import { UI } from './ui.js?v=4';
+import { Bot } from './bot.js?v=4';
 
 const params = new URLSearchParams(location.search);
 const SOAK = params.has('soak');
@@ -400,8 +400,8 @@ function updateCamera(dt) {
     _look.set(0, 1.25, 1.5);
     fov += (50 - fov) * k;
   } else if (state === 'run') {
-    camera.position.lerp(_camTarget.set(player.x * 0.55, CFG.camY + player.y * 0.18, CFG.camZ), 1 - Math.exp(-dt * 8));
-    _look.set(player.x * 0.75, CFG.camLookY, CFG.camLookZ);
+    camera.position.lerp(_camTarget.set(player.x * 0.35, CFG.camY + player.y * 0.12, CFG.camZ), 1 - Math.exp(-dt * 6)); // smooth, no jitter
+    _look.set(player.x * 0.5, CFG.camLookY, CFG.camLookZ);
     const targetFov = CFG.fovBase + (CFG.fovMax - CFG.fovBase) *
       Math.min(1, (CFG.speedMax - CFG.speedStart > 0 ? runTime / CFG.rampTime : 1));
     fov += (targetFov - fov) * k;
@@ -410,7 +410,7 @@ function updateCamera(dt) {
     _look.set(player.x * 0.5, 1.1, 0);
     fov += (55 - fov) * k;
   }
-  _lookCur.lerp(_look, 1 - Math.exp(-dt * 10));
+  _lookCur.lerp(_look, 1 - Math.exp(-dt * 8));
   camera.lookAt(_lookCur);
   if (Math.abs(camera.fov - fov) > 0.01) {
     camera.fov = fov;
